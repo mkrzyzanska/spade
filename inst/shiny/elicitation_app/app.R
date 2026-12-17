@@ -3,7 +3,7 @@ library(spade)
 ui <- shinyUI(fluidPage(
 
     # Application title
-    titlePanel("SPADE: Sheffield Probabilistic Artefact Dates Elicitation Software test"),
+    titlePanel("SPADE: Sheffield Probabilistic Artefact Dates Elicitation Software TEST"),
     
     #tutorial link
     tags$details(
