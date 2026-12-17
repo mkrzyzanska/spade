@@ -12,12 +12,27 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Set up R
+        uses: r-lib/actions/setup-r@v2
+
+      - name: Install rsconnect
+        run: Rscript -e "install.packages('rsconnect')"
+
       - name: Deploy to shinyapps.io
-        uses: BDSI-Utwente/shinyapps-deploy-github-action@v1
-        with:
-          appName: spade
-          accountName: queade
-          accountToken: ${{ secrets.SHINYAPPS_TOKEN }}
-          accountSecret: ${{ secrets.SHINYAPPS_SECRET }}
-          forceUpdate: TRUE 
-          # appDir: "path/to/subfolder" # Uncomment if app.R isn't in the repo root
+        env:
+          SHINYAPPS_TOKEN: ${{ secrets.SHINYAPPS_TOKEN }}
+          SHINYAPPS_SECRET: ${{ secrets.SHINYAPPS_SECRET }}
+        run: |
+          Rscript -e "
+            rsconnect::setAccountInfo(
+              name = 'queade',
+              token = Sys.getenv('SHINYAPPS_TOKEN'),
+              secret = Sys.getenv('SHINYAPPS_SECRET')
+            )
+            rsconnect::deployApp(
+              appDir = '.',
+              appName = 'spade',
+              account = 'queade',
+              forceUpdate = TRUE
+            )
+          "
