@@ -19,4 +19,5 @@ jobs:
           accountName: queade
           accountToken: ${{ secrets.SHINYAPPS_TOKEN }}
           accountSecret: ${{ secrets.SHINYAPPS_SECRET }}
+          forceUpdate: TRUE 
           # appDir: "path/to/subfolder" # Uncomment if app.R isn't in the repo root
