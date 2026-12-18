@@ -21,10 +21,7 @@ jobs:
       - name: Install R dependencies
         uses: r-lib/actions/setup-r-dependencies@v2
         with:
-          extra-packages: any::rsconnect, any::shiny, any::cpp11
-
-      - name: Install local spade package
-        run: R CMD INSTALL --no-multiarch --with-keep.source .
+          extra-packages: any::rsconnect, any::shiny
 
       - name: Deploy to shinyapps.io
         env:
@@ -38,7 +35,7 @@ jobs:
               secret = Sys.getenv('SHINYAPPS_SECRET')
             )
             rsconnect::deployApp(
-              appDir = "inst/shiny/elicitation_app/",
+              appDir = 'inst/shiny/elicitation_app',
               appName = 'spade',
               account = 'queade',
               appMode = 'shiny',
