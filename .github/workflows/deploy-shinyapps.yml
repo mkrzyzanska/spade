@@ -32,7 +32,7 @@ jobs:
               secret = Sys.getenv('SHINYAPPS_SECRET')
             )
             rsconnect::deployApp(
-              appDir = 'inst/shiny/',
+              appDir = 'inst/shiny/elicitation_app',
               appName = 'spade',
               account = 'queade',
               forceUpdate = TRUE
