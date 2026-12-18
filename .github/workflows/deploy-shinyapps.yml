@@ -23,6 +23,9 @@ jobs:
         with:
           extra-packages: any::rsconnect, any::shiny, any::cpp11
 
+      - name: Install local spade package
+        run: R CMD INSTALL --no-multiarch --with-keep.source .
+
       - name: Deploy to shinyapps.io
         env:
           SHINYAPPS_TOKEN: ${{ secrets.SHINYAPPS_TOKEN }}
