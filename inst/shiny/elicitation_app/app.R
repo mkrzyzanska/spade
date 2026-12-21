@@ -21,7 +21,7 @@ ui <- shinyUI(fluidPage(
           "Click here to go to the SPADE tutorial"
         ),
       )
-    )
+    ),
 
     sidebarLayout(
       sidebarPanel(
