@@ -33,7 +33,8 @@ jobs:
           SHINYAPPS_SECRET: ${{ secrets.SHINYAPPS_SECRET }}
         run: |
           Rscript -e "
-            print(subset(rsconnect::appDependencies('inst/shiny/elicitation_app'), package == 'spade'))
+            deps <- rsconnect::appDependencies('inst/shiny/elicitation_app')
+            print(deps)
             rsconnect::setAccountInfo(
               name = 'queade',
               token = Sys.getenv('SHINYAPPS_TOKEN'),
