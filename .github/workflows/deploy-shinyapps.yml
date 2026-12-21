@@ -21,7 +21,11 @@ jobs:
       - name: Install R dependencies
         uses: r-lib/actions/setup-r-dependencies@v2
         with:
-          extra-packages: any::rsconnect, any::shiny, any::cpp11
+          extra-packages: any::rsconnect, any::shiny, any::remotes, any::cpp11
+
+      - name: Install spade from checkout
+        run: |
+          Rscript -e "remotes::install_local('.', upgrade = 'never')"
 
       - name: Deploy to shinyapps.io
         env:
@@ -29,7 +33,7 @@ jobs:
           SHINYAPPS_SECRET: ${{ secrets.SHINYAPPS_SECRET }}
         run: |
           Rscript -e "
-            print(rsconnect::appDependencies('inst/shiny/elicitation_app'))
+            print(subset(rsconnect::appDependencies('inst/shiny/elicitation_app'), package == 'spade'))
             rsconnect::setAccountInfo(
               name = 'queade',
               token = Sys.getenv('SHINYAPPS_TOKEN'),
