@@ -23,9 +23,18 @@ jobs:
         with:
           extra-packages: any::rsconnect, any::shiny, any::remotes, any::cpp11
 
-      - name: Install spade from checkout
+      - name: Install spade from GitHub
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
-          Rscript -e "remotes::install_local('.', upgrade = 'never')"
+          Rscript -e "
+            remotes::install_github(
+              '${{ github.repository }}',
+              ref = '${{ github.sha }}',
+              auth_token = Sys.getenv('GITHUB_TOKEN'),
+              upgrade = 'never'
+            )
+          "
 
       - name: Deploy to shinyapps.io
         env:
