@@ -1,0 +1,37 @@
+      - name: Install R dependencies
+        uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          extra-packages: any::rsconnect, any::shiny, any::cpp11
+
+      - name: Write app DESCRIPTION for rsconnect
+        run: |
+          cat <<'EOF' > inst/shiny/elicitation_app/DESCRIPTION
+          Package: spadeApp
+          Imports:
+            shiny,
+            spade
+          Remotes:
+            github::${{ github.repository }}@${{ github.sha }}
+          EOF
+
+      - name: Deploy to shinyapps.io
+        env:
+          SHINYAPPS_TOKEN: ${{ secrets.SHINYAPPS_TOKEN }}
+          SHINYAPPS_SECRET: ${{ secrets.SHINYAPPS_SECRET }}
+        run: |
+          Rscript -e "
+            print(rsconnect::appDependencies('inst/shiny/elicitation_app'))
+            rsconnect::setAccountInfo(
+              name = 'queade',
+              token = Sys.getenv('SHINYAPPS_TOKEN'),
+              secret = Sys.getenv('SHINYAPPS_SECRET')
+            )
+            rsconnect::deployApp(
+              appDir = 'inst/shiny/elicitation_app',
+              appName = 'spade',
+              account = 'queade',
+              appMode = 'shiny',
+              forceUpdate = TRUE,
+              launch.browser = FALSE
+            )
+          "
