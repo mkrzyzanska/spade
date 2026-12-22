@@ -51,7 +51,7 @@ jobs:
             )
             rsconnect::deployApp(
               appDir = 'inst/shiny/elicitation_app',
-              appName = 'spade',
+              appName = 'spade_dev',
               account = 'queade',
               appMode = 'shiny',
               forceUpdate = TRUE,
