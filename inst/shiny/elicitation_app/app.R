@@ -4,6 +4,24 @@ ui <- shinyUI(fluidPage(
 
     # Application title
     titlePanel("SPADE: Sheffield Probabilistic Artefact Dates Elicitation Software"),
+    
+    #tutorial link
+    tags$details(
+      open = TRUE,  # <-- Keeps the dropdown section expanded by default
+      tags$summary(
+        style = "font-size: 1.1em; cursor: pointer; margin-bottom: 10px; font-weight: bold;",
+        "⚠️ First time user? Please click the tutorial below before using the application. (click to collapse)"
+      ),
+      div(
+        style = "background-color: #fff3cd; color: #856404; padding: 12px; border-radius: 4px; margin-top: 5px;",
+        tags$a(
+          href = "https://queade.shinyapps.io/spade-tutorial-1/", 
+          target = "_blank", 
+          style = "color: #533f03; text-decoration: underline;",
+          "Click here to go to the SPADE tutorial"
+        ),
+      )
+    ),
 
     sidebarLayout(
       sidebarPanel(
@@ -152,6 +170,7 @@ ui <- shinyUI(fluidPage(
                     column(2, selectInput("exportFormat", label = "Export format",
                                           choices = list( 'json' = "json_file",
                                                           'csv' = "csv_file",
+                                                          'dates csv' = "dates_csv",
                                                           'R' = "r_file")),
                               downloadButton("download_rds", "Export Results"))
                 ),
@@ -289,7 +308,19 @@ server <- function(input, output,session) {
 
     is_loading <- reactiveVal(FALSE)
     pending_dat <- reactiveVal(NULL)
+    
+    # Initialize dates_df as NULL for now (using reactiveVal so you can update it later with dates_df(new_df))
+    dates_df <- reactiveVal(NULL)
 
+    # Helper function to write dates_df to CSV
+    export_dates_csv <- function(df, file) {
+      if (is.null(df)) {
+        # Write an empty CSV so the download doesn't crash while dates_df is NULL
+        write.csv(data.frame(), file, row.names = FALSE)
+      } else {
+        write.csv(df, file, row.names = FALSE)
+      }
+    }
     observeEvent(input$load_rds, {
 
       req(input$load_rds)
@@ -1410,111 +1441,120 @@ server <- function(input, output,session) {
       }
     )
 
-    output$download_rds <- downloadHandler(
+ output$download_rds <- downloadHandler(
 
-        filename = function() {
+  filename = function() {
+    inputs <- c(input$USI, input$ULI, input$UFI, input$Expert, input$Date)
+    valid_inputs <- inputs[!is.na(inputs) & inputs != "" & !is.null(inputs)]
+    name <- if (length(valid_inputs) > 0) {
+      paste(valid_inputs, collapse = "_")
+    } else {
+      paste0("elicited_date_", Sys.Date())
+    }
+    switch(input$exportFormat,
+           r_file    = paste0(name, ".rds"),
+           json_file = paste0(name, ".json"),
+           csv_file  = paste0(name, ".csv"),
+           dates_csv = paste0(name, "_dates.csv")) # or simply "dates.csv"
+  },
 
-          inputs <- c(input$USI, input$ULI, input$UFI, input$Expert, input$Date)
-          valid_inputs <- inputs[!is.na(inputs) & inputs != "" & !is.null(inputs)]
-          name <- if (length(valid_inputs) > 0) {
-            paste(valid_inputs, collapse = "_")
-          } else {
-            paste0("elicited_date_",Sys.Date())
-          }
-        switch(input$exportFormat,
-               r_file = paste0(name, ".rds"),
-              json_file = paste0(name, ".json"),
-              csv_file = paste0(name, ".csv"))
-    },
+  content = function(file) {
 
-    content = function(file) {
+    # Handle dates_csv first so it doesn't collide with grepl(".csv", file)
+    # or require myfit() to run when dates_df is NULL
+    if (input$exportFormat == "dates_csv") {
+      export_dates_csv(dates_df(), file)
+      return()
+    }
 
-      fit <- myfit()
-      distr <- ifelse(input$dist=="best",fit$best.fitting$best.fit,input$dist)
-      dist_params <- fit[[which(colnames(fit$ssq)==distr)]]
+    fit <- myfit()
+    distr <- ifelse(input$dist == "best", fit$best.fitting$best.fit, input$dist)
+    dist_params <- fit[[which(colnames(fit$ssq) == distr)]]
 
-      param_string<-paste(paste(paste('"',colnames(dist_params),'"',sep=""),paste('"',dist_params,'"',sep=""),sep=":"),collapse=",\n")
+    param_string <- paste(paste(paste('"', colnames(dist_params), '"', sep = ""),
+                                paste('"', dist_params, '"', sep = ""), sep = ":"),
+                          collapse = ",\n")
 
-      if(grepl(".rds",file)==TRUE){
+    if (grepl(".rds", file) == TRUE) {
 
-
-      elicited_date <- list(QoI = input$QoI,
-                            date = input$Date,
-                            expert = input$Expert,
-                            facilitator = input$Facilitator,
-                            findtype= input$FindType,
-                            EoI= input$EoI,
-                            UFI = input$UFI,
-                            ULI = input$ULI,
-                            USI = input$USI,
-                            PoE = input$PoE,
-                            startDate=startDate(),
-                            endDate=endDate(),
-                            nBins=ifelse(input$customiseGraph && !is.null(input$nBins),input$nBins,nBins()),
-                           customisedBins=input$customiseGraph,
-                           chips = rl$chips,
-                           selected_distribution=distr,
-                           notes = input$user_notes
+      elicited_date <- list(
+        QoI                   = input$QoI,
+        date                  = input$Date,
+        expert                = input$Expert,
+        facilitator           = input$Facilitator,
+        findtype              = input$FindType,
+        EoI                   = input$EoI,
+        UFI                   = input$UFI,
+        ULI                   = input$ULI,
+        USI                   = input$USI,
+        PoE                   = input$PoE,
+        startDate             = startDate(),
+        endDate               = endDate(),
+        nBins                 = ifelse(input$customiseGraph && !is.null(input$nBins), input$nBins, nBins()),
+        customisedBins        = input$customiseGraph,
+        chips                 = rl$chips,
+        selected_distribution = distr,
+        notes                 = input$user_notes
       )
-      elicited_date<-c(elicited_date,dist_params)
+      elicited_date <- c(elicited_date, dist_params)
       saveRDS(elicited_date, file)
-      }else if(grepl(".json",file)==TRUE){
-        # 1. Main JSON structure
-        json_data <- list(
-          QoI                   = input$QoI,
-          date                  = input$Date,
-          expert                = input$Expert,
-          facilitator           = input$Facilitator,
-          findtype              = input$FindType,
-          EoI                   = input$EoI,
-          UFI                   = input$UFI,
-          ULI                   = input$ULI,
-          USI                   = input$USI,
-          PoE                   = input$PoE,
-          startDate             = startDate(),
-          endDate               = endDate(),
-          nBins                 = ifelse(input$customiseGraph && !is.null(input$nBins), input$nBins, nBins()),
-          chips                 = rl$chips,
-          selected_distribution = distr,
-          notes                 = input$user_notes
-        )
 
-        # 2. Turn your dist_params dataframe/matrix row into a named list
-        # (e.g., list(shape = "4.89", rate = "0.09"))
-        params_list <- as.list(dist_params[1, , drop = FALSE])
+    } else if (grepl(".json", file) == TRUE) {
+      # 1. Main JSON structure
+      json_data <- list(
+        QoI                   = input$QoI,
+        date                  = input$Date,
+        expert                = input$Expert,
+        facilitator           = input$Facilitator,
+        findtype              = input$FindType,
+        EoI                   = input$EoI,
+        UFI                   = input$UFI,
+        ULI                   = input$ULI,
+        USI                   = input$USI,
+        PoE                   = input$PoE,
+        startDate             = startDate(),
+        endDate               = endDate(),
+        nBins                 = ifelse(input$customiseGraph && !is.null(input$nBins), input$nBins, nBins()),
+        chips                 = rl$chips,
+        selected_distribution = distr,
+        notes                 = input$user_notes
+      )
 
-        # 3. Merge the two lists together flawlessly
-        final_json_list <- c(json_data, params_list)
+      # 2. Turn your dist_params dataframe/matrix row into a named list
+      params_list <- as.list(dist_params[1, , drop = FALSE])
 
-        # 4. Save to file safely (auto_unbox ensures single values don't turn into arrays)
-        jsonlite::write_json(final_json_list, file, pretty = TRUE, auto_unbox = TRUE)
+      # 3. Merge the two lists together flawlessly
+      final_json_list <- c(json_data, params_list)
 
-      }else if(grepl(".csv",file)==TRUE){
-        df<-data.frame(
-        QoI = input$QoI,
-        date = input$Date,
-        expert = input$Expert,
-        facilitator = input$Facilitator,
-        findtype= input$FindType,
-        EoI= input$EoI,
-        UFI = input$UFI,
-        ULI = input$ULI,
-        USI = input$USI,
-        PoE = input$PoE,
-        notes = input$user_notes,
-        startDate=startDate(),
-        endDate=endDate(),
-        nBins=ifelse(input$customiseGraph && !is.null(input$nBins),input$nBins,nBins()),
-        customisedBins=input$customiseGraph,
-        chips = paste(rl$chips,collapse=","),
-        selected_distribution=distr)
-        df<-as.data.frame(t(cbind(df,dist_params)))
-        colnames(df)<-c("elicited_date")
-        write.csv(df,file)
+      # 4. Save to file safely
+      jsonlite::write_json(final_json_list, file, pretty = TRUE, auto_unbox = TRUE)
 
-      }
-      }
-  )
+    } else if (grepl(".csv", file) == TRUE) {
+      df <- data.frame(
+        QoI                   = input$QoI,
+        date                  = input$Date,
+        expert                = input$Expert,
+        facilitator           = input$Facilitator,
+        findtype              = input$FindType,
+        EoI                   = input$EoI,
+        UFI                   = input$UFI,
+        ULI                   = input$ULI,
+        USI                   = input$USI,
+        PoE                   = input$PoE,
+        notes                 = input$user_notes,
+        startDate             = startDate(),
+        endDate               = endDate(),
+        nBins                 = ifelse(input$customiseGraph && !is.null(input$nBins), input$nBins, nBins()),
+        customisedBins        = input$customiseGraph,
+        chips                 = paste(rl$chips, collapse = ","),
+        selected_distribution = distr
+      )
+      df <- as.data.frame(t(cbind(df, dist_params)))
+      colnames(df) <- c("elicited_date")
+      write.csv(df, file)
+    }
+  }
+)
 
     output$download_notes <- downloadHandler(
       filename = function() {
