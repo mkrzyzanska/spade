@@ -1475,28 +1475,59 @@ server <- function(input, output,session) {
   yearly_dates <- seq(from = startDate(), to = endDate(), by = 1)
   l <- fit$limits$lower[1]
   u <- fit$limits$upper[1]
-  
-  # Helper: exact full-precision CDF values from the fitted parameters
-  cum_probs <- switch(distr,
-    "normal" = pnorm(yearly_dates, mean = fit$Normal$mean[1], sd = fit$Normal$sd[1]),
-    "t"      = pt((yearly_dates - fit$Student.t$location[1]) / fit$Student.t$scale[1],
-                  df = fit$Student.t$df[1]),
-    "gamma"  = pgamma(yearly_dates - l, shape = fit$Gamma$shape[1], rate = fit$Gamma$rate[1]),
-    "lognormal" = plnorm(yearly_dates - l, meanlog = fit$Log.normal$mean.log.X[1],
-                         sdlog = fit$Log.normal$sd.log.X[1]),
-    "beta"   = pbeta((yearly_dates - l) / (u - l),
-                     shape1 = fit$Beta$shape1[1], shape2 = fit$Beta$shape2[1]),
-    # Fallback to feedback() for mirror/skew distributions if needed
-    feedback(fit, values = yearly_dates, ex = 1)$fitted.probabilities[, distr]
+
+  # Normalise name so "Normal", "normal", "Log normal", "lognormal" all match
+  key <- tolower(gsub("[- ]", "", distr))
+
+  cum_probs <- switch(key,
+    "normal" = pnorm(yearly_dates,
+                     mean = fit$Normal$mean[1],
+                     sd   = fit$Normal$sd[1]),
+
+    "t" =, "studentt" = pt((yearly_dates - fit$Student.t$location[1]) / fit$Student.t$scale[1],
+                           df = fit$Student.t$df[1]),
+
+    "skewnormal" = sn::psn(yearly_dates,
+                           xi    = fit$Skew.normal$xi[1],
+                           omega = fit$Skew.normal$omega[1],
+                           alpha = fit$Skew.normal$alpha[1]),
+
+    "gamma" = pgamma(yearly_dates - l,
+                     shape = fit$Gamma$shape[1],
+                     rate  = fit$Gamma$rate[1]),
+
+    "lognormal" = plnorm(yearly_dates - l,
+                         meanlog = fit$Log.normal$mean.log.X[1],
+                         sdlog   = fit$Log.normal$sd.log.X[1]),
+
+    "logt" =, "logstudentt" = pt((log(yearly_dates - l) - fit$Log.Student.t$location.log.X[1]) / fit$Log.Student.t$scale.log.X[1],
+                                 df = fit$Log.Student.t$df.log.X[1]),
+
+    "beta" = pbeta((yearly_dates - l) / (u - l),
+                   shape1 = fit$Beta$shape1[1],
+                   shape2 = fit$Beta$shape2[1]),
+
+    "mirrorgamma" = 1 - pgamma(u - yearly_dates,
+                               shape = fit$mirrorgamma$shape[1],
+                               rate  = fit$mirrorgamma$rate[1]),
+
+    "mirrorlognormal" = 1 - plnorm(u - yearly_dates,
+                                   meanlog = fit$mirrorlognormal$mean.log.X[1],
+                                   sdlog   = fit$mirrorlognormal$sd.log.X[1]),
+
+    "mirrorlogt" =, "mirrorlogstudentt" = 1 - pt((log(u - yearly_dates) - fit$mirrorlogt$location.log.X[1]) / fit$mirrorlogt$scale.log.X[1],
+                                                df = fit$mirrorlogt$df.log.X[1]),
+
+    stop(paste("Unhandled distribution name:", distr))
   )
 
   yearly_prob <- c(cum_probs[1], diff(cum_probs))
 
   df_out <- data.frame(
-    date = yearly_dates,
-    date_label = to.BCECE(yearly_dates, toText = TRUE),
+    date            = yearly_dates,
+    date_label      = to.BCECE(yearly_dates, toText = TRUE),
     cumulative_prob = cum_probs,
-    yearly_prob = yearly_prob
+    yearly_prob     = yearly_prob
   )
 
   export_dates_csv(df_out, file)
