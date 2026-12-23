@@ -1466,24 +1466,32 @@ server <- function(input, output,session) {
   req(myfit(), startDate(), endDate())
   fit <- myfit()
 
-  # Determine which distribution is currently selected/plotted
   distr <- if (isTRUE(input$selectDistribution) && input$dist != "best") {
     input$dist
   } else {
     as.character(fit$best.fitting[1, 1])
   }
 
-  # 1. Vector of dates at a 1-year interval
   yearly_dates <- seq(from = startDate(), to = endDate(), by = 1)
+  l <- fit$limits$lower[1]
+  u <- fit$limits$upper[1]
+  
+  # Helper: exact full-precision CDF values from the fitted parameters
+  cum_probs <- switch(distr,
+    "normal" = pnorm(yearly_dates, mean = fit$Normal$mean[1], sd = fit$Normal$sd[1]),
+    "t"      = pt((yearly_dates - fit$Student.t$location[1]) / fit$Student.t$scale[1],
+                  df = fit$Student.t$df[1]),
+    "gamma"  = pgamma(yearly_dates - l, shape = fit$Gamma$shape[1], rate = fit$Gamma$rate[1]),
+    "lognormal" = plnorm(yearly_dates - l, meanlog = fit$Log.normal$mean.log.X[1],
+                         sdlog = fit$Log.normal$sd.log.X[1]),
+    "beta"   = pbeta((yearly_dates - l) / (u - l),
+                     shape1 = fit$Beta$shape1[1], shape2 = fit$Beta$shape2[1]),
+    # Fallback to feedback() for mirror/skew distributions if needed
+    feedback(fit, values = yearly_dates, ex = 1)$fitted.probabilities[, distr]
+  )
 
-  # 2. Vector of associated cumulative probabilities from the fitted distribution
-  fb <- feedback(fit, values = yearly_dates, ex = 1)
-  cum_probs <- fb$fitted.probabilities[, distr]
-
-  # Optional: probability for each individual year (P(X = that year interval))
   yearly_prob <- c(cum_probs[1], diff(cum_probs))
 
-  # 3. Combine into a data frame
   df_out <- data.frame(
     date = yearly_dates,
     date_label = to.BCECE(yearly_dates, toText = TRUE),
