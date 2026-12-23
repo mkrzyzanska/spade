@@ -1463,9 +1463,37 @@ server <- function(input, output,session) {
     # Handle dates_csv first so it doesn't collide with grepl(".csv", file)
     # or require myfit() to run when dates_df is NULL
     if (input$exportFormat == "dates_csv") {
-      export_dates_csv(dates_df(), file)
-      return()
-    }
+  req(myfit(), startDate(), endDate())
+  fit <- myfit()
+
+  # Determine which distribution is currently selected/plotted
+  distr <- if (isTRUE(input$selectDistribution) && input$dist != "best") {
+    input$dist
+  } else {
+    as.character(fit$best.fitting[1, 1])
+  }
+
+  # 1. Vector of dates at a 1-year interval
+  yearly_dates <- seq(from = startDate(), to = endDate(), by = 1)
+
+  # 2. Vector of associated cumulative probabilities from the fitted distribution
+  fb <- feedback(fit, values = yearly_dates, ex = 1)
+  cum_probs <- fb$fitted.probabilities[, distr]
+
+  # Optional: probability for each individual year (P(X = that year interval))
+  yearly_prob <- c(cum_probs[1], diff(cum_probs))
+
+  # 3. Combine into a data frame
+  df_out <- data.frame(
+    date = yearly_dates,
+    date_label = to.BCECE(yearly_dates, toText = TRUE),
+    cumulative_prob = cum_probs,
+    yearly_prob = yearly_prob
+  )
+
+  export_dates_csv(df_out, file)
+  return()
+}
 
     fit <- myfit()
     distr <- ifelse(input$dist == "best", fit$best.fitting$best.fit, input$dist)
